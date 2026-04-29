@@ -1,0 +1,383 @@
+import json
+from datetime import datetime
+from typing import Dict, Any, List
+
+import streamlit as st
+
+APP_NAME = "多Agent协同运营自动化系统 MVP"
+
+# =========================
+# Shared Memory
+# =========================
+class SharedMemory:
+    def __init__(self):
+        self.data: Dict[str, Any] = {}
+        self.logs: List[str] = []
+
+    def set(self, key: str, value: Any):
+        self.data[key] = value
+        self.logs.append(f"[SET] {key}")
+
+    def get(self, key: str, default=None):
+        return self.data.get(key, default)
+
+    def log(self, message: str):
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        self.logs.append(f"[{ts}] {message}")
+
+    def dump(self):
+        return self.data
+
+# =========================
+# Agents
+# =========================
+class DataAnalysisAgent:
+    name = "数据分析Agent"
+
+    def run(self, memory: SharedMemory):
+        memory.log(f"{self.name} 开始分析数据")
+
+        data = memory.get("operation_data", {})
+        new_users = data.get("new_users", 0)
+        active_users = data.get("active_users", 0)
+        conversion_rate = data.get("conversion_rate", 0.0)
+        retention_rate = data.get("retention_rate", 0.0)
+        top_content = data.get("top_content", [])
+        problems = data.get("problems", [])
+
+        risk_points = []
+        opportunities = []
+
+        if conversion_rate < 0.05:
+            risk_points.append("新用户转化率偏低")
+            opportunities.append("优化新用户首屏引导与资料领取路径")
+
+        if retention_rate < 0.5:
+            risk_points.append("用户留存偏低")
+            opportunities.append("设计社群打卡和连续任务提升留存")
+
+        if active_users < 5000:
+            risk_points.append("活跃用户规模偏小")
+            opportunities.append("通过高频活动提升日活与互动量")
+
+        if top_content:
+            opportunities.append(f"围绕高表现内容继续系列化扩写：{top_content[0]}")
+
+        analysis = {
+            "summary": "当前运营处于增长阶段，但转化与留存仍需优化。",
+            "metrics": {
+                "new_users": new_users,
+                "active_users": active_users,
+                "conversion_rate": conversion_rate,
+                "retention_rate": retention_rate,
+            },
+            "input_problems": problems,
+            "risk_points": risk_points,
+            "opportunities": opportunities,
+        }
+
+        memory.set("data_analysis", analysis)
+        memory.log(f"{self.name} 分析完成")
+        return analysis
+
+class StrategyAgent:
+    name = "策略Agent"
+
+    def run(self, memory: SharedMemory):
+        memory.log(f"{self.name} 开始制定策略")
+
+        analysis = memory.get("data_analysis", {})
+        risk_points = analysis.get("risk_points", [])
+        opportunities = analysis.get("opportunities", [])
+
+        strategy = {
+            "goal": "提升新用户转化率与社群活跃度",
+            "targets": {
+                "conversion_rate": "提升到 5% 以上",
+                "retention_rate": "提升到 50% 以上",
+                "community_activity": "提升 20%",
+            },
+            "actions": [
+                {
+                    "name": "新用户资料包",
+                    "description": "新用户入群后自动推送资料包和快速上手指南",
+                    "priority": "高",
+                },
+                {
+                    "name": "3天打卡活动",
+                    "description": "连续 3 天话题打卡，完成后领取福利",
+                    "priority": "高",
+                },
+                {
+                    "name": "系列内容矩阵",
+                    "description": "围绕高表现内容制作系列内容并同步到多个平台",
+                    "priority": "中",
+                },
+            ],
+            "reasoning": analysis.get("summary", ""),
+            "based_on": {
+                "risk_points": risk_points,
+                "opportunities": opportunities,
+            },
+        }
+
+        memory.set("operation_strategy", strategy)
+        memory.log(f"{self.name} 策略制定完成")
+        return strategy
+
+class ContentAgent:
+    name = "内容Agent"
+
+    def run(self, memory: SharedMemory):
+        memory.log(f"{self.name} 开始生成内容")
+
+        data = memory.get("operation_data", {})
+        strategy = memory.get("operation_strategy", {})
+        platform = data.get("platform", "公众号 / 社群")
+
+        content = {
+            "title": "3个AI运营自动化方法，让你的运营效率提升 2 倍",
+            "platform": platform,
+            "post": (
+                "你是不是每天都在重复做这些运营工作？\n\n"
+                "- 整理用户数据\n"
+                "- 写活动文案\n"
+                "- 统计转化结果\n"
+                "- 回复社群问题\n"
+                "- 做日报周报\n\n"
+                "其实，这些工作都可以通过 AI + 自动化流程来提升效率。\n\n"
+                "今天分享 3 个实用方法：\n"
+                "1. 用 AI 自动生成运营选题\n"
+                "2. 用表格自动统计用户转化数据\n"
+                "3. 用自动化流程推送社群提醒\n\n"
+                "如果你想领取一份《AI运营自动化资料包》，可以回复：自动化"
+            ),
+            "community_message": (
+                "大家好，今天开始一个 3 天 AI 运营自动化打卡活动。\n\n"
+                "第 1 天任务：\n"
+                "说出你当前最想自动化的一个运营工作。\n\n"
+                "完成打卡的用户，可以领取《AI运营自动化流程模板》"
+            ),
+            "cta": "回复【自动化】领取资料包",
+            "strategy_reference": strategy.get("goal", ""),
+        }
+
+        memory.set("generated_content", content)
+        memory.log(f"{self.name} 内容生成完成")
+        return content
+
+class ReviewAgent:
+    name = "审核Agent"
+
+    def run(self, memory: SharedMemory):
+        memory.log(f"{self.name} 开始审核内容")
+
+        content = memory.get("generated_content", {})
+        text = (content.get("post", "") + content.get("community_message", "")).lower()
+
+        risk_words = ["保证赚钱", "稳赚", "违法", "刷量", "最强", "100%"]
+        found = [w for w in risk_words if w in text]
+
+        approved = len(found) == 0
+        review_result = {
+            "approved": approved,
+            "risk_words_found": found,
+            "suggestion": "内容可发布" if approved else "请修改风险词后再发布",
+        }
+
+        memory.set("review_result", review_result)
+        memory.log(f"{self.name} 审核完成：{'通过' if approved else '未通过'}")
+        return review_result
+
+class ExecutionAgent:
+    name = "执行Agent"
+
+    def run(self, memory: SharedMemory):
+        memory.log(f"{self.name} 开始执行")
+
+        review_result = memory.get("review_result", {})
+        content = memory.get("generated_content", {})
+
+        if not review_result.get("approved", False):
+            result = {
+                "status": "failed",
+                "reason": "审核未通过",
+                "detail": review_result,
+            }
+            memory.set("execution_result", result)
+            memory.log(f"{self.name} 执行失败：审核未通过")
+            return result
+
+        # MVP 中这里模拟发布动作
+        result = {
+            "status": "success",
+            "message": "内容已模拟发布到运营渠道",
+            "published_channels": ["社群", "内容平台"],
+            "published_title": content.get("title", ""),
+        }
+
+        memory.set("execution_result", result)
+        memory.log(f"{self.name} 执行完成")
+        return result
+
+# =========================
+# Orchestrator
+# =========================
+class MultiAgentOrchestrator:
+    def __init__(self, memory: SharedMemory):
+        self.memory = memory
+        self.agents = [
+            DataAnalysisAgent(),
+            StrategyAgent(),
+            ContentAgent(),
+            ReviewAgent(),
+            ExecutionAgent(),
+        ]
+
+    def run(self):
+        self.memory.log("多Agent任务开始")
+        results = {}
+
+        for agent in self.agents:
+            result = agent.run(self.memory)
+            results[agent.name] = result
+
+        self.memory.log("多Agent任务结束")
+
+        report = {
+            "app_name": APP_NAME,
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "results": results,
+            "memory": self.memory.dump(),
+            "logs": self.memory.logs,
+        }
+        return report
+
+# =========================
+# Helpers
+# =========================
+def parse_lines(text: str) -> List[str]:
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+def default_operation_data():
+    return {
+        "date": "2026-04-29",
+        "platform": "公众号 / 小红书 / 社群",
+        "new_users": 1260,
+        "active_users": 8400,
+        "conversion_rate": 0.038,
+        "retention_rate": 0.42,
+        "top_content": [
+            "AI办公自动化教程",
+            "副业项目拆解",
+            "低成本获客方法",
+        ],
+        "problems": [
+            "新用户转化率偏低",
+            "社群活跃度下降",
+            "内容点击率波动较大",
+        ],
+    }
+
+# =========================
+# UI
+# =========================
+st.set_page_config(page_title=APP_NAME, layout="wide")
+
+st.title(APP_NAME)
+st.caption("一个可直接运行的多 Agent 协同运营自动化 MVP")
+
+with st.sidebar:
+    st.header("输入运营数据")
+    date = st.text_input("日期", value="2026-04-29")
+    platform = st.text_input("平台", value="公众号 / 小红书 / 社群")
+    new_users = st.number_input("新增用户", min_value=0, value=1260, step=1)
+    active_users = st.number_input("活跃用户", min_value=0, value=8400, step=1)
+    conversion_rate = st.number_input("转化率", min_value=0.0, max_value=1.0, value=0.038, step=0.001, format="%.3f")
+    retention_rate = st.number_input("留存率", min_value=0.0, max_value=1.0, value=0.42, step=0.001, format="%.3f")
+
+    top_content_text = st.text_area(
+        "Top 内容（每行一个）",
+        value="AI办公自动化教程\n副业项目拆解\n低成本获客方法",
+        height=100,
+    )
+    problems_text = st.text_area(
+        "当前问题（每行一个）",
+        value="新用户转化率偏低\n社群活跃度下降\n内容点击率波动较大",
+        height=100,
+    )
+
+    run_btn = st.button("启动多Agent任务", type="primary")
+
+st.markdown("### 系统说明")
+st.write(
+    "这个 MVP 会依次执行：**数据分析 → 策略生成 → 内容生成 → 审核 → 执行模拟**。"
+)
+
+if "report" not in st.session_state:
+    st.session_state.report = None
+
+if run_btn:
+    memory = SharedMemory()
+    operation_data = {
+        "date": date,
+        "platform": platform,
+        "new_users": int(new_users),
+        "active_users": int(active_users),
+        "conversion_rate": float(conversion_rate),
+        "retention_rate": float(retention_rate),
+        "top_content": parse_lines(top_content_text),
+        "problems": parse_lines(problems_text),
+    }
+
+    memory.set("operation_data", operation_data)
+
+    orchestrator = MultiAgentOrchestrator(memory)
+    report = orchestrator.run()
+    st.session_state.report = report
+
+    st.success("多Agent任务执行完成")
+
+report = st.session_state.report
+
+if report:
+    tab1, tab2, tab3, tab4 = st.tabs(["执行结果", "内容结果", "报告 JSON", "日志"])
+
+    with tab1:
+        results = report["results"]
+        st.subheader("执行结果")
+        st.json(results.get("执行Agent", {}))
+
+        st.subheader("审核结果")
+        st.json(results.get("审核Agent", {}))
+
+        st.subheader("策略结果")
+        st.json(results.get("策略Agent", {}))
+
+        st.subheader("数据分析结果")
+        st.json(results.get("数据分析Agent", {}))
+
+    with tab2:
+        content = report["memory"].get("generated_content", {})
+        st.subheader("生成内容")
+        st.write(f"**标题：** {content.get('title', '')}")
+        st.write(f"**平台：** {content.get('platform', '')}")
+        st.text_area("正文", value=content.get("post", ""), height=260)
+        st.text_area("社群话术", value=content.get("community_message", ""), height=180)
+        st.write(f"**CTA：** {content.get('cta', '')}")
+
+    with tab3:
+        report_json = json.dumps(report, ensure_ascii=False, indent=2)
+        st.code(report_json, language="json")
+        st.download_button(
+            label="下载报告 JSON",
+            data=report_json.encode("utf-8"),
+            file_name="operation_report.json",
+            mime="application/json",
+        )
+
+    with tab4:
+        st.text_area("系统日志", value="\n".join(report["logs"]), height=400)
+
+else:
+    st.info("请在左侧填写数据，然后点击【启动多Agent任务】")
